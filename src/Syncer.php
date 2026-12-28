@@ -67,8 +67,12 @@ class Syncer
         return $report;
     }
 
+    /** Only farmers and facilities can be removed through the API (a soft delete); the other kinds are never deleted. */
     public function remove(mixed $record): array
     {
+        if ($this->kind !== 'sub_actors' && $this->kind !== 'facilities') {
+            throw new \LogicException("'{$this->kind}' records cannot be removed through the API");
+        }
         $flag = $this->kind === 'facilities' ? ['deleted' => true] : ['status' => 'DELETED'];
         return $this->resource->upsert($flag + $this->mapped($record));
     }

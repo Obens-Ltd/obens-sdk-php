@@ -82,13 +82,15 @@ final class TraceTest extends TestCase
             'externalId' => 'buy-1', 'elementId' => 'e1', 'subActorExternalId' => 'farmer-1', 'date' => '2026-02-01',
             'collected' => ['name' => 'Olives', 'quantity' => ['value' => 100, 'unit' => 'KG'], 'facilityExternalIds' => ['orchard-1']],
         ]);
-        $c->transactions->upsert(['externalId' => 'tr-1', 'elementId' => 'e1', 'clientExternalId' => 'buyer-1', 'supplierId' => 'a1', 'batches' => []]);
+        $c->transactions->upsert(['externalId' => 'tr-1', 'elementId' => 'e1', 'clientExternalId' => 'buyer-1', 'supplierId' => 'a1', 'batches' => [], 'receivingFacilityExternalIds' => ['orchard-1']]);
         [$purchase, $transfer] = array_map(fn($p) => $p['body'], $this->puts());
         $this->assertSame('sa-1', $purchase['subActorId']);
         $this->assertArrayNotHasKey('subActorExternalId', $purchase);
         $this->assertSame(['fa-1'], $purchase['collected']['facilityIds']);
         $this->assertSame('ac-9', $transfer['clientId']);
         $this->assertSame('a1', $transfer['supplierId']);
+        $this->assertSame(['fa-1'], $transfer['receivingFacilityIds']);
+        $this->assertArrayNotHasKey('receivingFacilityExternalIds', $transfer);
     }
 
     public function testBulkKeepsGoingAfterAFailedItem(): void
