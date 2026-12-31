@@ -59,7 +59,7 @@ class ObensClient
         );
         $this->batches = new Batches($trace, fn(array $push): array => $this->resolve($push, false));
         $this->transactions = new Transactions($trace, fn(array $push): array => $this->resolve($push, true));
-        $this->subActors = new Resource($this->http, '/integration/sub-actors');
+        $this->subActors = new SubActorResource($this->http, '/integration/sub-actors');
         $this->facilities = new Resource($this->http, '/integration/facilities');
         $this->machines = new Resource($this->http, '/integration/machines');
         $this->containers = new Resource($this->http, '/integration/containers');

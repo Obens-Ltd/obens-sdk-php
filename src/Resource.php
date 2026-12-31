@@ -13,7 +13,7 @@ class Resource
 {
     public const MAX_BULK = 500;
 
-    public function __construct(private Http $http, private string $path, private ?string $bodyField = null)
+    public function __construct(protected Http $http, protected string $path, private ?string $bodyField = null)
     {
     }
 

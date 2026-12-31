@@ -73,15 +73,15 @@ class Http
     }
 
     /** @return array{0:int,1:string,2:array<string,string>} */
-    private function send(string $method, string $url, ?string $payload): array
+    private function send(string $method, string $url, ?string $payload, ?array $plainHeaders = null): array
     {
-        $headers = ['X-API-KEY: ' . $this->apiKey, 'Accept: application/json'];
-        if ($this->extraHeaders) {
+        $headers = $plainHeaders ?? ['X-API-KEY: ' . $this->apiKey, 'Accept: application/json'];
+        if ($plainHeaders === null && $this->extraHeaders) {
             foreach (($this->extraHeaders)() as $name => $value) {
                 $headers[] = $name . ': ' . $value;
             }
         }
-        if ($payload !== null) {
+        if ($payload !== null && $plainHeaders === null) {
             $headers[] = 'Content-Type: application/json';
         }
         if ($this->transport) {
@@ -113,6 +113,40 @@ class Http
         }
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         return [$status, (string) $text, $responseHeaders];
+    }
+
+    /**
+     * Sends bytes to an upload address the platform handed out (multipart, part `file`). The address is the file
+     * storage's own and signed, so no api key goes with it.
+     */
+    public function upload(string $uploadUrl, string $name, string $bytes): void
+    {
+        $boundary = 'obens-' . bin2hex(random_bytes(8));
+        $body = "--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" . str_replace('"', '', $name)
+            . "\"\r\nContent-Type: application/octet-stream\r\n\r\n" . $bytes . "\r\n--$boundary--\r\n";
+        $headers = ['Content-Type: multipart/form-data; boundary=' . $boundary];
+        $attempt = 0;
+        while (true) {
+            try {
+                [$status, $text, $responseHeaders] = $this->send('POST', $uploadUrl, $body, $headers);
+            } catch (\RuntimeException $e) {
+                if ($attempt >= $this->maxRetries) {
+                    throw $e;
+                }
+                $this->sleep($this->delay($attempt));
+                $attempt++;
+                continue;
+            }
+            if ($status >= 200 && $status < 300) {
+                return;
+            }
+            if (in_array($status, self::RETRYABLE_STATUS, true) && $attempt < $this->maxRetries) {
+                $this->sleep($this->delay($attempt));
+                $attempt++;
+                continue;
+            }
+            throw new ObensApiError($status, $text, 'POST', 'upload ' . $name);
+        }
     }
 
     private function delay(int $attempt, ?string $retryAfter = null): float
